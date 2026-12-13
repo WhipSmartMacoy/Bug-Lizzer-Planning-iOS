@@ -157,18 +157,18 @@ final class Store {
     // MARK: - Writes
 
     func plan(_ recipeId: Int, on day: String) async {
-        if await run(client.from("meal_plan").insert(NewMeal(recipe_id: recipeId, planned_for: day))) {
+        if await run(try client.from("meal_plan").insert(NewMeal(recipe_id: recipeId, planned_for: day))) {
             show("Planned for \(Dates.longName(day))")
         }
     }
-    func unplan(_ meal: Meal) async { _ = await run(client.from("meal_plan").delete().eq("id", value: meal.id)) }
+    func unplan(_ meal: Meal) async { _ = await run(try client.from("meal_plan").delete().eq("id", value: meal.id)) }
     func move(_ meal: Meal, to day: String) async {
-        _ = await run(client.from("meal_plan").update(MoveMeal(planned_for: day)).eq("id", value: meal.id))
+        _ = await run(try client.from("meal_plan").update(MoveMeal(planned_for: day)).eq("id", value: meal.id))
     }
     func setCooked(_ mealId: Int, _ cooked: Bool) async {
         let patch = cooked ? CookedPatch(cookedAt: Dates.nowStamp(), cookedBy: me?.userId)
                            : CookedPatch(cookedAt: nil, cookedBy: nil)
-        _ = await run(client.from("meal_plan").update(patch).eq("id", value: mealId))
+        _ = await run(try client.from("meal_plan").update(patch).eq("id", value: mealId))
     }
     func madeToday(_ recipe: Recipe) async {
         let today = Dates.today
@@ -189,16 +189,16 @@ final class Store {
     }
     func setHave(_ ingredient: String, _ value: Bool) async {
         if value {
-            _ = await run(client.from("week_have").insert(NewHave(week_start: week, ingredient: ingredient)))
+            _ = await run(try client.from("week_have").insert(NewHave(week_start: week, ingredient: ingredient)))
         } else {
-            _ = await run(client.from("week_have").delete().eq("week_start", value: week).eq("ingredient", value: ingredient))
+            _ = await run(try client.from("week_have").delete().eq("week_start", value: week).eq("ingredient", value: ingredient))
         }
     }
     func setPrice(_ ingredient: String, price: String, item: String) async {
         var p = price.trimmingCharacters(in: .whitespaces)
         if !p.isEmpty && !p.hasPrefix("$") { p = "$" + p }
         let i = item.trimmingCharacters(in: .whitespaces)
-        _ = await run(client.from("prices").upsert(PriceUpsert(
+        _ = await run(try client.from("prices").upsert(PriceUpsert(
             ingredient: ingredient, price: p.isEmpty ? nil : p, item: i.isEmpty ? nil : i,
             source: "Household", link: Config.fairway(ingredient).absoluteString,
             updatedBy: me?.userId ?? "", updatedAt: Dates.nowStamp())))
@@ -221,26 +221,26 @@ final class Store {
         return d
     }
     func save(_ d: RecipeDraft) async -> Bool {
-        let ok = await run(client.from("recipes").insert(NewRecipe(
+        let ok = await run(try client.from("recipes").insert(NewRecipe(
             url: d.url, title: d.title, imageUrl: d.image, site: d.site.isEmpty ? nil : d.site,
             ingredients: d.ingredients, status: d.status)))
         if ok { show(d.status == "past" ? "Added as a past recipe" : "Added as a new recipe") }
         return ok
     }
     func setStatus(_ recipe: Recipe, _ status: String) async {
-        if await run(client.from("recipes").update(StatusPatch(status: status)).eq("id", value: recipe.id)) {
+        if await run(try client.from("recipes").update(StatusPatch(status: status)).eq("id", value: recipe.id)) {
             show(status == "past" ? "Moved to past recipes" : "Moved to new recipes")
         }
     }
     func delete(_ recipe: Recipe) async {
-        if await run(client.from("recipes").delete().eq("id", value: recipe.id)) { show("Removed") }
+        if await run(try client.from("recipes").delete().eq("id", value: recipe.id)) { show("Removed") }
     }
     func approve(_ m: Member) async {
-        if await run(client.from("members").update(ApprovePatch(approved: true)).eq("user_id", value: m.userId)) {
+        if await run(try client.from("members").update(ApprovePatch(approved: true)).eq("user_id", value: m.userId)) {
             show("Approved")
         }
     }
-    func remove(_ m: Member) async { _ = await run(client.from("members").delete().eq("user_id", value: m.userId)) }
+    func remove(_ m: Member) async { _ = await run(try client.from("members").delete().eq("user_id", value: m.userId)) }
 
     // MARK: - Lookups & counting (only meals put on the calendar count)
 
