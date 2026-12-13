@@ -141,9 +141,10 @@ final class Store {
 
     /// Runs a write, reports any error, then reloads. Returns true on success.
     @discardableResult
-    private func run(_ builder: PostgrestBuilder) async -> Bool {
+    // Builders that encode a body (insert/update/upsert) can throw, so they're passed as a throwing closure.
+    private func run(_ builder: @autoclosure () throws -> PostgrestBuilder) async -> Bool {
         do {
-            _ = try await builder.execute()
+            _ = try await builder().execute()
             await load()
             return true
         } catch {
