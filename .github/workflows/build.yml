@@ -23,3 +23,44 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with: { name: build-log, path: build.log }
+
+  # Sends each build on main to TestFlight. Needs four repository secrets (see README "TestFlight"):
+  # ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the .p8 file's text) and TEAM_ID. Skipped until they're set.
+  testflight:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      TEAM_ID: ${{ secrets.TEAM_ID }}
+    steps:
+      - name: Check secrets
+        id: ok
+        run: |
+          if [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$ASC_KEY_P8" ] && [ -n "$TEAM_ID" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "TestFlight secrets not set yet; skipping upload."; fi
+      - uses: actions/checkout@v4
+        if: steps.ok.outputs.go
+      - name: Archive and upload
+        if: steps.ok.outputs.go
+        run: |
+          set -euo pipefail
+          brew install xcodegen && xcodegen generate
+          mkdir -p ~/private_keys && printf '%s\n' "$ASC_KEY_P8" > ~/private_keys/AuthKey_$ASC_KEY_ID.p8
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $HOME/private_keys/AuthKey_$ASC_KEY_ID.p8 -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
+          xcodebuild -project BugLizzer.xcodeproj -scheme BugLizzer -destination 'generic/platform=iOS' \
+            -archivePath build/BugLizzer.xcarchive -skipPackagePluginValidation $AUTH \
+            DEVELOPMENT_TEAM=$TEAM_ID CURRENT_PROJECT_VERSION=${{ github.run_number }} archive | tail -20
+          cat > ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath build/BugLizzer.xcarchive -exportOptionsPlist ExportOptions.plist -exportPath build $AUTH | tail -20

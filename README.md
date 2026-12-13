@@ -65,6 +65,23 @@ You only need to do this once.
 
 **With a free Apple ID**, the app stops opening after 7 days. Plug the phone in and run `xtool dev` again to renew it. A **paid developer account** ($99/year) removes the 7-day limit and lets you send it to the household through TestFlight.
 
+
+## TestFlight (how the household installs it)
+
+GitHub builds the app on a Mac in the cloud on every change (`.github/workflows/build.yml`). With these four
+repository secrets set (GitHub → this repo → Settings → Secrets and variables → Actions), each build on `main`
+also goes to TestFlight, and both iPhones update over the air:
+
+| Secret | Where it comes from |
+| --- | --- |
+| `TEAM_ID` | developer.apple.com → Account → Membership details → Team ID |
+| `ASC_ISSUER_ID` | App Store Connect → Users and Access → Integrations → App Store Connect API (shown above the keys) |
+| `ASC_KEY_ID` | the Key ID of an API key you create there with the **Admin** role |
+| `ASC_KEY_P8` | the contents of that key's `.p8` file (open it in Notepad, copy everything) |
+
+Before the first upload, create the app in App Store Connect → Apps → **+** → New App, with bundle ID
+`com.whipsmartmacoy.buglizzer`.
+
 ## Project layout
 
 ```
