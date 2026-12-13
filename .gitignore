@@ -3,3 +3,6 @@ xtool/
 *.ipa
 .DS_Store
 .swiftpm/
+BugLizzer.xcodeproj/
+Generated/
+build.log
